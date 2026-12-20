@@ -1,0 +1,53 @@
+---
+title: "Flight checkout links in Ruby"
+description: "Turn three seller links into two purchases, then check that a missing return flight stops the handoff."
+---
+
+A traveler sees two outbound offers and one return offer. They need to choose **one outbound seller and one return seller**. In an [Ignav booking response](https://ignav.com/docs/booking-links), each group of links represents a purchase. A group can cover several flights.
+
+## Run a complete example offline
+
+Use Ruby 3.3 or newer and Bundler. The [example response](https://github.com/gusgordon/ignav-checkout/blob/v0.1.0/examples/round_trip.json) is synthetic, and all three addresses use the reserved `.example` domain.
+
+```sh
+git clone --branch v0.1.0 https://github.com/gusgordon/ignav-checkout.git
+cd ignav-checkout
+bundle install
+```
+
+Save the following as `check_plan.rb` in that directory. Run `bundle exec ruby check_plan.rb`.
+
+```ruby
+require "ignav/checkout"
+
+response = JSON.parse(File.read("examples/round_trip.json"))
+plan = Ignav::Checkout.parse(response)
+puts "#{plan.size} purchases"
+plan.each do |purchase|
+  sellers = purchase.choices.map(&:seller)
+  puts "#{purchase.label} — #{sellers.join(" or ")}"
+end
+
+response.fetch("booking_options").pop
+begin
+  Ignav::Checkout.parse(response)
+  raise "A return purchase was missing"
+rescue Ignav::Checkout::InvalidPlan
+  puts "Incomplete trip. Withhold both outbound links."
+end
+```
+
+The last part deliberately removes an entire group. The original itinerary still has an inbound leg, so an outbound ticket alone would strand the traveler.
+
+```text
+2 purchases
+Outbound — Example Air or Example Travel
+Inbound — Example Air
+Incomplete trip. Withhold both outbound links.
+```
+
+## Switch to a real selection
+
+Use the [Playground](https://ignav.com/playground) to inspect a live search and its booking response in the same browser session. Keep Playground IDs there. For an application, use the [server quickstart](https://ignav.com/docs/quickstart) to get an itinerary ID belonging to your API account.
+
+Use the [Rails example](https://docs.page/gusgordon/ignav-checkout/rails) to request seller links on demand. If the traveler changes sellers, [recalculate their selected total](https://docs.page/gusgordon/ignav-checkout/offer-totals) from the offers you already have.

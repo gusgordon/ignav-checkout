@@ -1,0 +1,36 @@
+{
+  "name": "Ignav Checkout for Ruby",
+  "description": "Ruby and Rails recipes for choosing sellers, checking trip totals and labeling flight booking links.",
+  "theme": {
+    "primaryLight": "#1847CE",
+    "primaryDark": "#9CB6FF"
+  },
+  "sidebar": [
+    {
+      "group": "Start here",
+      "pages": [
+        {
+          "title": "Try a split booking",
+          "href": "/"
+        }
+      ]
+    },
+    {
+      "group": "Build the checkout",
+      "pages": [
+        {
+          "title": "Rails controller and view",
+          "href": "/rails"
+        },
+        {
+          "title": "Selected offer totals",
+          "href": "/offer-totals"
+        },
+        {
+          "title": "Open-jaw routes",
+          "href": "/open-jaw"
+        }
+      ]
+    }
+  ]
+}

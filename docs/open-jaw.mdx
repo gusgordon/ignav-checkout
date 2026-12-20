@@ -1,0 +1,64 @@
+---
+title: "Label open-jaw checkouts"
+description: "Map zero-based leg indexes back to the concrete airports and local travel dates on a flexible itinerary."
+---
+
+A traveler flies from San Francisco to Denver, travels overland to Colorado Springs and flies home from there. A label like “Return” hides the airport change. Use the [flexible search response](https://ignav.com/docs/search) and label each covered leg with its actual endpoints.
+
+## Use the first and last segment
+
+In [flexible booking options](https://ignav.com/docs/booking-links), each group refers to zero-based positions in `itinerary.legs`. Build the label from each leg's first departure and last arrival. A connecting flight may have several segments.
+
+```ruby
+require "ignav/checkout"
+
+def routes_by_purchase(response)
+  purchases = Ignav::Checkout.parse(response)
+  legs = response.fetch("itinerary").fetch("legs")
+  purchases.map do |purchase|
+    purchase.legs.map do |i|
+      segments = legs.fetch(i).fetch("segments")
+      next "Leg #{i + 1}" if segments.empty?
+
+      first = segments.first
+      date = first.fetch("departure_time_local").split("T").first
+      from = first.fetch("departure_airport")
+      to = segments.last.fetch("arrival_airport")
+      "#{date} · #{from} → #{to}"
+    end
+  end
+end
+```
+
+## Compare one purchase with two
+
+The synthetic example below connects through Salt Lake City on the way out. The traveler needs to see Denver as the endpoint of that first leg. The surface trip from Denver to Colorado Springs is outside both purchases.
+
+```ruby
+def segment(date, from, to)
+  { "departure_time_local" => date, "departure_airport" => from, "arrival_airport" => to }
+end
+
+legs = [
+  { "segments" => [segment("2027-06-02T07:00:00", "SFO", "SLC"),
+                   segment("2027-06-02T12:30:00", "SLC", "DEN")] },
+  { "segments" => [segment("2027-06-08T08:35:00", "COS", "SFO")] }
+]
+def option(*indexes)
+  link = { "provider_name" => "Example Air", "url" => "https://air.example/select" }
+  { "leg_indexes" => indexes, "links" => [link] }
+end
+
+response = { "itinerary" => { "legs" => legs }, "booking_options" => [option(0, 1)] }
+puts routes_by_purchase(response).map { |routes| routes.join(" + ") }
+response["booking_options"] = [option(0), option(1)]
+puts routes_by_purchase(response).map { |routes| routes.join(" + ") }
+```
+
+```text
+2027-06-02 · SFO → DEN + 2027-06-08 · COS → SFO
+2027-06-02 · SFO → DEN
+2027-06-08 · COS → SFO
+```
+
+The first run prints one line covering both legs. The second prints two lines, one per checkout. Pair each line with the seller choices at the same group position. For missing segments, the helper keeps the leg number and makes no claim about timing. See the [segment fields](https://ignav.com/docs/response-format) for local and UTC timestamps.

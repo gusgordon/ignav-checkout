@@ -1,0 +1,66 @@
+---
+title: "Render booking options in Rails"
+description: "Load seller links only when the traveler chooses an itinerary, and render every required purchase in a single response."
+---
+
+A results page with 25 fares should make zero booking lookups. Store the selected itinerary on the server. A traveler pressing **Show sellers** makes one POST to your app, which makes one [booking lookup](https://ignav.com/docs/booking-links). A successful lookup counts toward [request usage](https://ignav.com/pricing).
+
+## Route and button
+
+Add the gem to your Rails app's Gemfile and run `bundle install`. Set `IGNAV_API_KEY` on the server using the [account that ran the fare search](https://ignav.com/docs/authentication).
+
+```ruby
+gem "ignav-checkout", git: "https://github.com/gusgordon/ignav-checkout.git",
+    tag: "v0.1.0", require: "ignav/checkout"
+```
+
+Inside `Rails.application.routes.draw` in `config/routes.rb`, add a singular checkout for each saved selection.
+
+```ruby
+resources :selections, only: [] do
+  resource :checkout, only: :create
+end
+```
+
+In the results template, `selection` is your own saved record. The browser only needs its local ID. This example uses a normal form submission and a full-page response.
+
+```erb
+<%= button_to "Show sellers", selection_checkout_path(selection),
+              method: :post, form: { data: { turbo: false } } %>
+```
+
+## Load the choices
+
+The example assumes `ApplicationController` requires a signed-in traveler. Each selection belongs to a user and holds a nonempty `ignav_id` from one of your saved search results. Scope the lookup to that user, and apply the same request limits as the rest of your app.
+
+```ruby
+class CheckoutsController < ApplicationController
+  def create
+    no_store
+    selection = current_user.selections.find(params[:selection_id])
+    @purchases = Ignav::Checkout.fetch(selection.ignav_id)
+    render :show
+  rescue Ignav::Checkout::APIError => error
+    raise unless error.status == 404
+
+    render plain: "No checkout available. Search again.", status: :not_found
+  rescue Ignav::Checkout::InvalidPlan
+    render plain: "Could not confirm the full trip.", status: :bad_gateway
+  end
+end
+```
+
+A 404 can mean the ID no longer works or the itinerary has no usable links. Do not display an older plan. Use the app's normal error handling for timeouts and other [API errors](https://ignav.com/docs/errors) without exposing credentials. Never retry a spending-limit error in a loop.
+
+## Show the whole plan
+
+Copy [the Rails partial](https://github.com/gusgordon/ignav-checkout/blob/v0.1.0/examples/_checkouts.html.erb) into `app/views/flights/_checkouts.html.erb`. Add this template at `app/views/checkouts/show.html.erb`.
+
+```erb
+<h1>Choose where to book</h1>
+<%= render "flights/checkouts", purchases: @purchases %>
+```
+
+The partial uses [Rails locals](https://guides.rubyonrails.org/layouts_and_rendering.html#using-partials) to render the entire plan. It keeps the original URL parameters and shows separate instructions for preselected flights and results pages. Even a preselected flight requires a final availability, baggage and price check with the seller.
+
+A POST can still be submitted twice. For an app with multiple tabs or workers, coordinate duplicate requests using the saved selection before making a second metered call.

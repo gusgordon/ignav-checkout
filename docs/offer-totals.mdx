@@ -1,0 +1,73 @@
+---
+title: "What does the selected trip cost?"
+description: "Add one offer per purchase in the same currency. Leave the total blank when a seller has no verified price."
+---
+
+Suppose two sellers offer the outbound journey at USD 221.75 and USD 240. A separate return costs USD 206.25. A traveler choosing the second seller sees **USD 446.25** for the trip. Adding all three numbers would count the outbound journey twice.
+
+The itinerary amount can still be the original search quote. A generated URL does not confirm an offer's price. Check the [price status](https://ignav.com/docs/response-format) on each selected link.
+
+## Keep the original JSON
+
+`Ignav::Checkout.fetch` returns a display plan and discards the individual prices. For a price comparison, use the [booking endpoint](https://ignav.com/docs/booking-links) directly once. Keep the decoded response on the server. Pass it to `Ignav::Checkout.parse` to validate the groups and to the code below to read each selected price.
+
+In the example directory, run `bundle add bigdecimal` to make the decimal dependency explicit. The second argument is an array of zero-based link positions in purchase order. A missing choice, a negative position, or one link without a usable price returns `nil`. A malformed plan still raises `Ignav::Checkout::InvalidPlan`.
+
+```ruby
+require "bigdecimal"
+require "ignav/checkout"
+
+def selected_total(response, positions)
+  purchases = Ignav::Checkout.parse(response)
+  return unless positions.is_a?(Array) && positions.size == purchases.size
+
+  currency = response.dig("itinerary", "price", "currency")
+  return unless currency.is_a?(String) && currency.match?(/\A[A-Z]{3}\z/)
+
+  total = BigDecimal("0")
+  positions.each_with_index do |index, group|
+    return unless index.is_a?(Integer) && index.between?(0, purchases[group].choices.size - 1)
+
+    price = response.dig("booking_options", group, "links", index, "price")
+    return unless price.is_a?(Hash) && price["status"] == "verified"
+    return unless price["currency"] == currency
+
+    amount = price["amount"]
+    return unless amount.is_a?(Numeric) && amount.finite? && amount.positive?
+
+    total += BigDecimal(amount.to_s)
+  end
+  [currency, total]
+end
+```
+
+## Change one seller
+
+Run this after the helper in the [offline example](https://docs.page/gusgordon/ignav-checkout) directory. The fixture has no offer prices, so the first check returns `nil`. Add three synthetic prices and switch outbound sellers.
+
+```ruby
+response = JSON.parse(File.read("examples/round_trip.json"), decimal_class: BigDecimal)
+raise if selected_total(response, [0, 0])
+
+offers = response.fetch("booking_options").flat_map { |group| group.fetch("links") }
+offers.zip(%w[221.75 240 206.25]).each do |offer, amount|
+  offer["price"] = {
+    "amount" => BigDecimal(amount), "currency" => "USD", "status" => "verified"
+  }
+end
+
+[[0, 0], [1, 0]].each do |positions|
+  currency, total = selected_total(response, positions)
+  puts "#{currency} #{total.to_s("F")}"
+end
+
+offers.last["price"]["currency"] = "CAD"
+raise if selected_total(response, [1, 0])
+```
+
+```text
+USD 428.0
+USD 446.25
+```
+
+Label this as a sum of the selected offers. Format decimals for your user's locale and currency. If any amount is missing, show **Check price with sellers**. The seller confirms the final charge at checkout.
