@@ -4,6 +4,8 @@ An outbound flight has two sellers. The return flight has one. How many purchase
 
 In this example the answer is **two**. The outbound sellers are alternatives. The return requires its own checkout. This gem reads the purchase groups in an [Ignav booking response](https://ignav.com/docs/booking-links) so your app can display the choices together.
 
+The [Ruby and Rails guide](https://docs.page/gusgordon/ignav-checkout) includes a complete controller, a seller price comparison and route labels for open-jaw trips.
+
 ## Install
 
 Use Ruby 3.3 or newer. Add this line to your Gemfile and run `bundle install`.
