@@ -1,0 +1,49 @@
+{
+  "itinerary": {
+    "price": {
+      "amount": 425,
+      "currency": "USD",
+      "status": "verified"
+    },
+    "outbound": {
+      "segments": []
+    },
+    "inbound": {
+      "segments": []
+    }
+  },
+  "booking_options": [
+    {
+      "legs": [
+        "outbound"
+      ],
+      "links": [
+        {
+          "provider_name": "Example Air",
+          "url": "https://air.example/checkout?fare=demo&party=2",
+          "specificity": "exact_flight",
+          "provider_type": "airline",
+          "fare_name": "Economy"
+        },
+        {
+          "provider_name": "Example Travel",
+          "url": "https://agency.example/checkout?fare=demo&party=2",
+          "specificity": "search_results",
+          "provider_type": "third_party"
+        }
+      ]
+    },
+    {
+      "legs": [
+        "inbound"
+      ],
+      "links": [
+        {
+          "provider_name": "Example Air",
+          "url": "https://return.example/checkout?fare=demo&party=2",
+          "provider_type": "airline"
+        }
+      ]
+    }
+  ]
+}

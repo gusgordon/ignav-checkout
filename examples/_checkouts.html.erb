@@ -1,0 +1,23 @@
+<p>
+  <%= pluralize(purchases.size, "purchase") %> required.
+  Check availability, baggage and the final price with each seller before paying.
+</p>
+<ol>
+  <% purchases.each do |purchase| %>
+    <li>
+      <strong><%= purchase.label %></strong>
+      <% if purchase.choices.size > 1 %>
+        Choose one of these links.
+      <% end %>
+      <ul>
+        <% purchase.choices.each do |choice| %>
+          <li>
+            <%= link_to [choice.seller, choice.fare_name].compact.join(" · "), choice.url,
+                        target: "_blank", rel: "noopener noreferrer" %>
+            <%= choice.instruction %>
+          </li>
+        <% end %>
+      </ul>
+    </li>
+  <% end %>
+</ol>
